@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn } from "storybook/test"
 import fr from "react-phone-number-input/locale/fr"
 import { InputPhone, type InputPhoneProps } from "@/registry/familis/ui/input-phone"
+import { Button } from "@/registry/familis/ui/button"
 import { Field, FieldLabel, FieldDescription } from "@/registry/familis/ui/field"
 
 function Example(args: InputPhoneProps) {
@@ -30,6 +31,30 @@ function Example(args: InputPhoneProps) {
       </FieldDescription>
       <output aria-label="Phone value">{value || "No number"}</output>
     </Field>
+  )
+}
+function SavedNumberExample(args: InputPhoneProps) {
+  const [value, setValue] = useState("")
+  return (
+    <div className="flex w-96 max-w-full flex-col gap-2">
+      <InputPhone
+        {...args}
+        aria-label="Phone number"
+        value={value}
+        onChange={(next) => {
+          setValue(next)
+          args.onChange(next)
+        }}
+      />
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={() => setValue("+33612345678")}>
+          Load saved number
+        </Button>
+        <Button variant="outline" onClick={() => setValue("")}>
+          Clear
+        </Button>
+      </div>
+    </div>
   )
 }
 const meta = {
@@ -73,6 +98,42 @@ export const French: Story = {
     await expect(select).toHaveValue("DE")
     await userEvent.type(canvas.getByRole("textbox", { name: "Phone number" }), "015123456789")
     await expect(args.onChange).toHaveBeenLastCalledWith("+4915123456789")
+  },
+}
+export const CallingCodeAlone: Story = {
+  play: async ({ canvas, args, userEvent }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    const value = canvas.getByRole("status", { name: "Phone value" })
+    await userEvent.type(input, "0")
+    await expect(args.onChange).toHaveBeenLastCalledWith("")
+    await expect(value).toHaveTextContent("No number")
+    await userEvent.type(input, "470123456")
+    await expect(args.onChange).toHaveBeenLastCalledWith("+32470123456")
+    await userEvent.clear(input)
+    await userEvent.type(input, "04{Backspace}")
+    await expect(input).toHaveValue("0")
+    await expect(args.onChange).toHaveBeenLastCalledWith("")
+    await expect(value).toHaveTextContent("No number")
+    const country = canvas.getByRole("combobox", { name: "Country" })
+    await userEvent.selectOptions(country, "FR")
+    await expect(country).toHaveValue("FR")
+    await expect(args.onChange).toHaveBeenLastCalledWith("")
+    await userEvent.clear(input)
+    await userEvent.type(input, "+32")
+    await expect(args.onChange).toHaveBeenLastCalledWith("")
+    await expect(value).toHaveTextContent("No number")
+  },
+}
+export const CallingCodeAloneThenSavedNumber: Story = {
+  render: (args) => <SavedNumberExample {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    await userEvent.type(input, "04{Backspace}")
+    await expect(input).toHaveValue("0")
+    await userEvent.click(canvas.getByRole("button", { name: "Load saved number" }))
+    await expect(input).not.toHaveValue("0")
+    await userEvent.click(canvas.getByRole("button", { name: "Clear" }))
+    await expect(input).toHaveValue("")
   },
 }
 export const WithValue: Story = { args: { value: "+32470123456" } }

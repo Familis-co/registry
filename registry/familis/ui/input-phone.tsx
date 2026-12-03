@@ -2,11 +2,13 @@
 
 import {
   forwardRef,
+  useState,
   type ComponentProps,
   type ForwardRefExoticComponent,
   type RefAttributes,
 } from "react"
 import PhoneInput, {
+  getCountries,
   getCountryCallingCode,
   type Country,
   type Props,
@@ -44,6 +46,20 @@ function getFlagEmoji(country?: Country): string {
   return String.fromCodePoint(...[...country].map((letter) => 0x1f1a5 + letter.charCodeAt(0)))
 }
 
+const CALLING_CODES = new Set(getCountries().map((country) => `+${getCountryCallingCode(country)}`))
+
+/**
+ * Tells whether a value holds a country calling code and no national number, such as `+32`.
+ *
+ * The package emits such values when only a trunk prefix (`0`) or a calling code is typed.
+ *
+ * @param {Value} value - The E.164 value emitted by the phone input.
+ * @returns {boolean} True when the value is a calling code alone.
+ */
+function isCallingCodeAlone(value: Value): boolean {
+  return CALLING_CODES.has(value)
+}
+
 // The package forwards its ref to the input at runtime, but declares a class ref.
 const PhoneInputWithRef = PhoneInput as unknown as ForwardRefExoticComponent<
   Props<ComponentProps<"input">> & RefAttributes<HTMLInputElement>
@@ -58,7 +74,10 @@ export type InputPhoneProps = Omit<
   | "containerComponent"
   | "containerComponentProps"
 > & {
-  /** E.164 value, or an empty string when cleared. Partial numbers are not necessarily valid. */
+  /**
+   * E.164 value, or an empty string when cleared or reduced to a calling code such as `+32`.
+   * Partial numbers are not necessarily valid.
+   */
   onChange: (value: Value | "") => void
   countryLabel?: string
   ref?: React.Ref<HTMLInputElement>
@@ -122,13 +141,22 @@ export function InputPhone({
   countries = DEFAULT_PHONE_COUNTRIES,
   addInternationalOption = false,
   autoComplete = "tel",
+  value,
   ref,
   ...props
 }: InputPhoneProps) {
+  // A calling code alone is reported as empty. When that empties a non-empty value, the package
+  // would take the empty value for an outside reset and erase what was typed, so it keeps
+  // receiving the calling code until the number changes again.
+  const [callingCodeAlone, setCallingCodeAlone] = useState<Value>()
+  // A value set from outside replaces the typed calling code.
+  if (value && callingCodeAlone) setCallingCodeAlone(undefined)
+  const packageValue = value ? value : (callingCodeAlone ?? value)
   return (
     <PhoneInputWithRef
       {...props}
       ref={ref}
+      value={packageValue}
       defaultCountry={defaultCountry}
       countries={countries}
       addInternationalOption={addInternationalOption}
@@ -140,7 +168,11 @@ export function InputPhone({
       inputComponent={Input}
       countrySelectComponent={CountrySelect}
       countrySelectProps={{ "aria-label": countryLabel }}
-      onChange={(value) => onChange(value ?? "")}
+      onChange={(next) => {
+        const alone = next !== undefined && isCallingCodeAlone(next)
+        setCallingCodeAlone(alone && packageValue ? next : undefined)
+        onChange(next && !alone ? next : "")
+      }}
     />
   )
 }

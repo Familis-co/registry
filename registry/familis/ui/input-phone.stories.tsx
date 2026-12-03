@@ -1,6 +1,6 @@
-import { startTransition, useState } from "react"
+import { startTransition, useState, type FormEvent } from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, fn } from "storybook/test"
+import { expect, fn, waitFor } from "storybook/test"
 import fr from "react-phone-number-input/locale/fr"
 import { InputPhone, type InputPhoneProps } from "@/registry/familis/ui/input-phone"
 import { Button } from "@/registry/familis/ui/button"
@@ -55,6 +55,30 @@ function SavedNumberExample(args: InputPhoneProps) {
         </Button>
       </div>
     </div>
+  )
+}
+function CancelledResetExample(args: InputPhoneProps) {
+  return (
+    <form
+      className="flex w-96 max-w-full flex-col gap-2"
+      onReset={(event: FormEvent<HTMLFormElement>) => event.preventDefault()}
+    >
+      <InputPhone {...args} aria-label="Phone number" />
+      <Button type="reset" variant="outline">
+        Reset
+      </Button>
+    </form>
+  )
+}
+function RefValidityExample(args: InputPhoneProps) {
+  return (
+    <form className="w-96 max-w-full">
+      <InputPhone
+        {...args}
+        aria-label="Phone number"
+        ref={(node) => node?.setCustomValidity("Number already registered.")}
+      />
+    </form>
   )
 }
 function RequiredFormExample(args: InputPhoneProps) {
@@ -219,6 +243,9 @@ export const RequiredCallingCodeAlone: Story = {
     await expect(input).toHaveProperty("validationMessage", "Enter a phone number.")
     await expect(canvas.queryByText("Sent")).not.toBeInTheDocument()
     await userEvent.clear(input)
+    await userEvent.type(input, "+4")
+    await expect(input).toBeInvalid()
+    await userEvent.clear(input)
     await userEvent.type(input, "+32")
     await userEvent.click(send)
     await expect(input).toBeInvalid()
@@ -245,13 +272,32 @@ export const FormReset: Story = {
     await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Country" }), "FR")
     await userEvent.type(input, "0")
     await userEvent.click(canvas.getByRole("button", { name: "Reset" }))
+    await waitFor(() => expect(canvas.getByRole("combobox", { name: "Country" })).toHaveValue("BE"))
     const reset = canvas.getByRole("textbox", { name: "Phone number" })
     await expect(reset).toHaveValue("")
     await expect(reset).toBeInvalid()
     await expect(reset).toHaveProperty("validity.valueMissing", true)
-    await expect(canvas.getByRole("combobox", { name: "Country" })).toHaveValue("BE")
     await userEvent.type(reset, "0470123456")
     await expect(reset).toHaveValue("0470 12 34 56")
+  },
+}
+export const FormResetCancelled: Story = {
+  render: (args) => <CancelledResetExample {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Country" }), "FR")
+    await userEvent.type(input, "0")
+    await userEvent.click(canvas.getByRole("button", { name: "Reset" }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await expect(canvas.getByRole("textbox", { name: "Phone number" })).toHaveValue("0")
+    await expect(canvas.getByRole("combobox", { name: "Country" })).toHaveValue("FR")
+  },
+}
+export const RefValidity: Story = {
+  render: (args) => <RefValidityExample {...args} />,
+  play: async ({ canvas }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    await expect(input).toHaveProperty("validationMessage", "Number already registered.")
   },
 }
 export const WithValue: Story = { args: { value: "+32470123456" } }

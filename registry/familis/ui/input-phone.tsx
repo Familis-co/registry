@@ -49,18 +49,25 @@ function getFlagEmoji(country?: Country): string {
   return String.fromCodePoint(...[...country].map((letter) => 0x1f1a5 + letter.charCodeAt(0)))
 }
 
-const CALLING_CODES = new Set(getCountries().map((country) => `+${getCountryCallingCode(country)}`))
+// Every calling code and every start of one: `+3`, `+32`, `+35`, `+351`…
+const CALLING_CODE_PARTS = new Set(
+  getCountries().flatMap((country) => {
+    const code = getCountryCallingCode(country)
+    return [...code].map((_, length) => `+${code.slice(0, length + 1)}`)
+  }),
+)
 
 /**
- * Tells whether a value holds a country calling code and no national number, such as `+32`.
+ * Tells whether a value holds a calling code, or the start of one, and no national number.
  *
- * The package emits such values when only a trunk prefix (`0`) or a calling code is typed.
+ * The package emits such values, like `+32` or `+4`, when only a trunk prefix (`0`) or part of
+ * a calling code is typed.
  *
  * @param {Value} value - The E.164 value emitted by the phone input.
- * @returns {boolean} True when the value is a calling code alone.
+ * @returns {boolean} True when the value holds no national number.
  */
-function isCallingCodeAlone(value: Value): boolean {
-  return CALLING_CODES.has(value)
+function isCallingCodePart(value: Value): boolean {
+  return CALLING_CODE_PARTS.has(value)
 }
 
 // The package forwards its ref to the input at runtime, but declares a class ref.
@@ -78,14 +85,16 @@ export type InputPhoneProps = Omit<
   | "containerComponentProps"
 > & {
   /**
-   * E.164 value, or an empty string when cleared or reduced to a calling code such as `+32`.
+   * E.164 value, or an empty string when cleared or reduced to a calling code such as `+32`,
+   * or to the start of one.
    * Partial numbers are not necessarily valid.
    */
   onChange: (value: Value | "") => void
   countryLabel?: string
   /**
-   * Browser validation message when `required` is set and the field holds only a calling code,
-   * which the browser would otherwise accept. Defaults to "Enter a phone number.".
+   * Browser validation message when `required` is set and the field holds a trunk prefix, a
+   * calling code or `+` without a number, which the browser would otherwise accept. Defaults to
+   * "Enter a phone number.".
    */
   requiredMessage?: string
   ref?: React.Ref<HTMLInputElement>
@@ -185,22 +194,30 @@ export function InputPhone({
     },
     [ref],
   )
-  // A native form reset clears what was typed and the chosen country, then shows `value` again.
+  // A native form reset clears typed text that holds no number and the chosen country, then
+  // shows `value` again. It waits for the form's own `onReset`, which may cancel the reset.
   const [formResets, setFormResets] = useState(0)
   useEffect(() => {
     const form = inputRef.current?.form
     if (!form) return
-    const onReset = () => {
-      setTypedWithoutNumber(undefined)
-      setFormResets((count) => count + 1)
+    const onReset = (event: Event) => {
+      setTimeout(() => {
+        if (event.defaultPrevented) return
+        setTypedWithoutNumber(undefined)
+        setFormResets((count) => count + 1)
+      })
     }
     form.addEventListener("reset", onReset)
     return () => form.removeEventListener("reset", onReset)
   }, [formResets])
   // The input still holds characters, so the browser's own `required` check would pass.
+  // Only a message set here is cleared, so one set by the consumer through `ref` stays.
   const missing = Boolean(required) && typedWithoutNumber !== undefined
+  const hasRequiredMessage = useRef(false)
   useEffect(() => {
+    if (!missing && !hasRequiredMessage.current) return
     inputRef.current?.setCustomValidity(missing ? requiredMessage : "")
+    hasRequiredMessage.current = missing
   }, [missing, requiredMessage])
 
   return (
@@ -222,9 +239,9 @@ export function InputPhone({
       countrySelectComponent={CountrySelect}
       countrySelectProps={{ "aria-label": countryLabel }}
       onChange={(next) => {
-        const callingCode = next !== undefined && isCallingCodeAlone(next) ? next : undefined
+        const callingCode = next !== undefined && isCallingCodePart(next) ? next : undefined
         const number = callingCode ? undefined : next
-        // The package reports `+` or the start of the selected calling code as `undefined`.
+        // The package reports `+` and the start of the selected calling code as `undefined`.
         const typed = Boolean(inputRef.current?.value)
         setTypedWithoutNumber(
           !number && typed

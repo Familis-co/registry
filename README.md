@@ -202,10 +202,10 @@ A field that holds only a trunk prefix or a calling code, such as `0` or `+32`, 
 returns `""`. With `required`, the browser blocks such a field too, with `requiredMessage`
 (default "Enter a phone number."). Clearing the number keeps the chosen country. Partial
 numbers are emitted too: validate with `isValidPhoneNumber` from `react-phone-number-input`
-before submission. Resetting a native `<form>` clears the field and the chosen country. A
-reset made in code cannot clear a field that holds only a calling code by setting `value` to
-`""`, because its value is already `""`: give it a new `key` on each reset, for example a
-counter. Native input props, including `name`, `required`, `disabled`, `readOnly`,
+before submission. Resetting a native `<form>` clears text typed without a number and the
+chosen country; a number held in `value` stays, since the parent controls it. A reset made in
+code cannot clear a field that holds only a calling code by setting `value` to `""`, because
+its value is already `""`: give it a new `key` on each reset, for example a counter. Native input props, including `name`, `required`, `disabled`, `readOnly`,
 `aria-invalid`, and an input ref, are supported.
 
 ### Lightbox

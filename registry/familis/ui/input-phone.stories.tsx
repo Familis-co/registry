@@ -136,6 +136,21 @@ export const CallingCodeAloneThenSavedNumber: Story = {
     await expect(input).toHaveValue("")
   },
 }
+export const ClearKeepsCountry: Story = {
+  play: async ({ canvas, args, userEvent }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    const country = canvas.getByRole("combobox", { name: "Country" })
+    await userEvent.selectOptions(country, "FR")
+    await userEvent.type(input, "0612345678")
+    await expect(args.onChange).toHaveBeenLastCalledWith("+33612345678")
+    await userEvent.clear(input)
+    await expect(args.onChange).toHaveBeenLastCalledWith("")
+    await expect(country).toHaveValue("FR")
+    await userEvent.type(input, "06{Backspace}{Backspace}")
+    await expect(input).toHaveValue("")
+    await expect(country).toHaveValue("FR")
+  },
+}
 export const WithValue: Story = { args: { value: "+32470123456" } }
 export const Disabled: Story = {
   args: { disabled: true, value: "+32470123456" },

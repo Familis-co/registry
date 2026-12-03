@@ -151,7 +151,9 @@ export function InputPhone({
   const [callingCodeAlone, setCallingCodeAlone] = useState<Value>()
   // A value set from outside replaces the typed calling code.
   if (value && callingCodeAlone) setCallingCodeAlone(undefined)
-  const packageValue = value ? value : (callingCodeAlone ?? value)
+  // An empty value goes to the package as `undefined`: it reads `""` as an outside reset and
+  // would switch back to the default country.
+  const packageValue = value || callingCodeAlone || undefined
   return (
     <PhoneInputWithRef
       {...props}

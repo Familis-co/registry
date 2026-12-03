@@ -57,6 +57,32 @@ function SavedNumberExample(args: InputPhoneProps) {
     </div>
   )
 }
+function RequiredFormExample(args: InputPhoneProps) {
+  const [value, setValue] = useState("")
+  const [sent, setSent] = useState(false)
+  return (
+    <form
+      className="flex w-96 max-w-full flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        setSent(true)
+      }}
+    >
+      <InputPhone
+        {...args}
+        aria-label="Phone number"
+        required
+        value={value}
+        onChange={(next) => {
+          setValue(next)
+          args.onChange(next)
+        }}
+      />
+      <Button type="submit">Send</Button>
+      {sent && <output>Sent</output>}
+    </form>
+  )
+}
 const meta = {
   title: "UI/Phone input",
   component: InputPhone,
@@ -90,9 +116,19 @@ export const CustomCountries: Story = {
   },
 }
 export const French: Story = {
-  args: { labels: fr, locales: "fr", countryLabel: "Pays" },
+  args: {
+    labels: fr,
+    locales: "fr",
+    countryLabel: "Pays",
+    required: true,
+    requiredMessage: "Saisissez un numéro de téléphone.",
+  },
   play: async ({ canvas, args, userEvent }) => {
     const select = canvas.getByRole("combobox", { name: "Pays" })
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    await userEvent.type(input, "0")
+    await expect(input).toHaveProperty("validationMessage", "Saisissez un numéro de téléphone.")
+    await userEvent.clear(input)
     await expect(canvas.getByRole("option", { name: "🇧🇪 Belgique (+32)" })).toBeInTheDocument()
     await userEvent.selectOptions(select, "DE")
     await expect(select).toHaveValue("DE")
@@ -149,6 +185,22 @@ export const ClearKeepsCountry: Story = {
     await userEvent.type(input, "06{Backspace}{Backspace}")
     await expect(input).toHaveValue("")
     await expect(country).toHaveValue("FR")
+  },
+}
+export const RequiredCallingCodeAlone: Story = {
+  render: (args) => <RequiredFormExample {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    const send = canvas.getByRole("button", { name: "Send" })
+    await userEvent.type(input, "0")
+    await userEvent.click(send)
+    await expect(input).toBeInvalid()
+    await expect(input).toHaveProperty("validationMessage", "Enter a phone number.")
+    await expect(canvas.queryByText("Sent")).not.toBeInTheDocument()
+    await userEvent.type(input, "470123456")
+    await userEvent.click(send)
+    await expect(input).toBeValid()
+    await expect(canvas.getByText("Sent")).toBeVisible()
   },
 }
 export const WithValue: Story = { args: { value: "+32470123456" } }

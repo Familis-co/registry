@@ -199,12 +199,13 @@ The parent controls vertical spacing with `gap`; the heading has no implicit mar
 configure `defaultCountry`, `countries`, `labels`, and `countryLabel` as needed.
 The callback returns an E.164 string (for example `+32470123456`) or `""` when cleared.
 A field that holds only a trunk prefix or a calling code, such as `0` or `+32`, also
-returns `""`, so check requiredness on that value: the browser's `required` check still sees
-the typed characters. Partial numbers are emitted too: validate with `isValidPhoneNumber`
-from `react-phone-number-input` before submission. Setting `value` to `""` does not erase a
-field that holds only a calling code, because its value is already `""`: remount it with a
-new `key` to clear it. Native input props, including `name`, `required`, `disabled`,
-`readOnly`, `aria-invalid`, and an input ref, are supported.
+returns `""`. With `required`, the browser blocks such a field too, with `requiredMessage`
+(default "Enter a phone number."). Clearing the number keeps the chosen country. Partial
+numbers are emitted too: validate with `isValidPhoneNumber` from `react-phone-number-input`
+before submission. Setting `value` to `""` does not erase a field that holds only a calling
+code, because its value is already `""`: remount it with a new `key` to clear it. Native
+input props, including `name`, `required`, `disabled`, `readOnly`, `aria-invalid`, and an
+input ref, are supported.
 
 ### Lightbox
 

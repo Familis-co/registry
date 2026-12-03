@@ -2,6 +2,9 @@
 
 import {
   forwardRef,
+  useCallback,
+  useEffect,
+  useRef,
   useState,
   type ComponentProps,
   type ForwardRefExoticComponent,
@@ -80,6 +83,11 @@ export type InputPhoneProps = Omit<
    */
   onChange: (value: Value | "") => void
   countryLabel?: string
+  /**
+   * Browser validation message when `required` is set and the field holds only a calling code,
+   * which the browser would otherwise accept. Defaults to "Enter a phone number.".
+   */
+  requiredMessage?: string
   ref?: React.Ref<HTMLInputElement>
 }
 
@@ -127,8 +135,9 @@ const CountrySelect = forwardRef<HTMLSelectElement, CountrySelectProps>(function
  * An international phone input with a flagged country select that emits E.164 values.
  *
  * Every default (`defaultCountry`, `countries`, `addInternationalOption`, `autoComplete`,
- * `countryLabel`) can be overridden through its prop. Labels default to English; localize them
- * with `labels` (e.g. `react-phone-number-input/locale/fr`), `locales` and `countryLabel`.
+ * `countryLabel`, `requiredMessage`) can be overridden through its prop. Labels default to
+ * English; localize them with `labels` (e.g. `react-phone-number-input/locale/fr`), `locales`,
+ * `countryLabel` and `requiredMessage`.
  *
  * @param {InputPhoneProps} props - Phone input props, forwarded to `react-phone-number-input`.
  * @returns {React.ReactElement} The phone input.
@@ -141,23 +150,49 @@ export function InputPhone({
   countries = DEFAULT_PHONE_COUNTRIES,
   addInternationalOption = false,
   autoComplete = "tel",
+  requiredMessage = "Enter a phone number.",
+  required,
   value,
   ref,
   ...props
 }: InputPhoneProps) {
-  // A calling code alone is reported as empty. When that empties a non-empty value, the package
-  // would take the empty value for an outside reset and erase what was typed, so it keeps
-  // receiving the calling code until the number changes again.
-  const [callingCodeAlone, setCallingCodeAlone] = useState<Value>()
+  // The calling code typed alone, reported as empty. `held` keeps it in the package: when that
+  // empties a non-empty value, the package would take the empty value for an outside reset and
+  // erase what was typed.
+  const [callingCodeAlone, setCallingCodeAlone] = useState<{ value: Value; held: boolean }>()
   // A value set from outside replaces the typed calling code.
   if (value && callingCodeAlone) setCallingCodeAlone(undefined)
   // An empty value goes to the package as `undefined`: it reads `""` as an outside reset and
   // would switch back to the default country.
-  const packageValue = value || callingCodeAlone || undefined
+  const packageValue = value || (callingCodeAlone?.held ? callingCodeAlone.value : undefined)
+
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const setInputRef = useCallback(
+    (node: HTMLInputElement | null) => {
+      inputRef.current = node
+      if (typeof ref === "function") {
+        const cleanup = ref(node)
+        return () => {
+          inputRef.current = null
+          if (cleanup) cleanup()
+          else ref(null)
+        }
+      }
+      if (ref) ref.current = node
+    },
+    [ref],
+  )
+  // The input still holds characters, so the browser's own `required` check would pass.
+  const missing = Boolean(required) && callingCodeAlone !== undefined
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(missing ? requiredMessage : "")
+  }, [missing, requiredMessage])
+
   return (
     <PhoneInputWithRef
       {...props}
-      ref={ref}
+      ref={setInputRef}
+      required={required}
       value={packageValue}
       defaultCountry={defaultCountry}
       countries={countries}
@@ -172,7 +207,7 @@ export function InputPhone({
       countrySelectProps={{ "aria-label": countryLabel }}
       onChange={(next) => {
         const alone = next !== undefined && isCallingCodeAlone(next)
-        setCallingCodeAlone(alone && packageValue ? next : undefined)
+        setCallingCodeAlone(alone ? { value: next, held: Boolean(packageValue) } : undefined)
         onChange(next && !alone ? next : "")
       }}
     />

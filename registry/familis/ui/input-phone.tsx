@@ -156,34 +156,37 @@ export function InputPhone({
   ref,
   ...props
 }: InputPhoneProps) {
-  // The calling code typed alone, reported as empty. `held` keeps it in the package: when that
-  // empties a non-empty value, the package would take the empty value for an outside reset and
-  // erase what was typed.
-  const [callingCodeAlone, setCallingCodeAlone] = useState<{ value: Value; held: boolean }>()
-  // A value set from outside replaces the typed calling code.
-  if (value && callingCodeAlone) setCallingCodeAlone(undefined)
+  // Typed text that holds no number, such as `0`, `+32` or `+`, which is reported as empty.
+  // `held` keeps the calling code in the package when the parent had a number: the empty value
+  // it sends back would otherwise look like an outside reset and erase what was typed.
+  const [typedWithoutNumber, setTypedWithoutNumber] = useState<{
+    callingCode?: Value
+    held: boolean
+  }>()
+  // A number set from outside replaces what was typed. Only a change counts: a parent that
+  // applies `onChange` later renders once more with the number it held before.
+  const [previousValue, setPreviousValue] = useState(value)
+  if (value !== previousValue) {
+    setPreviousValue(value)
+    if (value) setTypedWithoutNumber(undefined)
+  }
   // An empty value goes to the package as `undefined`: it reads `""` as an outside reset and
   // would switch back to the default country.
-  const packageValue = value || (callingCodeAlone?.held ? callingCodeAlone.value : undefined)
+  const packageValue =
+    value || (typedWithoutNumber?.held ? typedWithoutNumber.callingCode : undefined)
 
   const inputRef = useRef<HTMLInputElement | null>(null)
+  // The package calls this as a plain function, so a cleanup returned by `ref` would never run.
   const setInputRef = useCallback(
     (node: HTMLInputElement | null) => {
       inputRef.current = node
-      if (typeof ref === "function") {
-        const cleanup = ref(node)
-        return () => {
-          inputRef.current = null
-          if (cleanup) cleanup()
-          else ref(null)
-        }
-      }
-      if (ref) ref.current = node
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
     },
     [ref],
   )
   // The input still holds characters, so the browser's own `required` check would pass.
-  const missing = Boolean(required) && callingCodeAlone !== undefined
+  const missing = Boolean(required) && typedWithoutNumber !== undefined
   useEffect(() => {
     inputRef.current?.setCustomValidity(missing ? requiredMessage : "")
   }, [missing, requiredMessage])
@@ -206,9 +209,16 @@ export function InputPhone({
       countrySelectComponent={CountrySelect}
       countrySelectProps={{ "aria-label": countryLabel }}
       onChange={(next) => {
-        const alone = next !== undefined && isCallingCodeAlone(next)
-        setCallingCodeAlone(alone ? { value: next, held: Boolean(packageValue) } : undefined)
-        onChange(next && !alone ? next : "")
+        const callingCode = next !== undefined && isCallingCodeAlone(next) ? next : undefined
+        const number = callingCode ? undefined : next
+        // The package reports `+` or the start of the selected calling code as `undefined`.
+        const typed = Boolean(inputRef.current?.value)
+        setTypedWithoutNumber(
+          !number && typed
+            ? { callingCode, held: Boolean(callingCode && packageValue) }
+            : undefined,
+        )
+        onChange(number ?? "")
       }}
     />
   )

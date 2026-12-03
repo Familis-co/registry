@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { startTransition, useState } from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn } from "storybook/test"
 import fr from "react-phone-number-input/locale/fr"
@@ -81,6 +81,21 @@ function RequiredFormExample(args: InputPhoneProps) {
       <Button type="submit">Send</Button>
       {sent && <output>Sent</output>}
     </form>
+  )
+}
+function DeferredExample(args: InputPhoneProps) {
+  const [value, setValue] = useState("")
+  return (
+    <InputPhone
+      {...args}
+      aria-label="Phone number"
+      className="w-96 max-w-full"
+      value={value}
+      onChange={(next) => {
+        startTransition(() => setValue(next))
+        args.onChange(next)
+      }}
+    />
   )
 }
 const meta = {
@@ -167,7 +182,8 @@ export const CallingCodeAloneThenSavedNumber: Story = {
     await userEvent.type(input, "04{Backspace}")
     await expect(input).toHaveValue("0")
     await userEvent.click(canvas.getByRole("button", { name: "Load saved number" }))
-    await expect(input).not.toHaveValue("0")
+    await expect(input).toHaveValue("+33 6 12 34 56 78")
+    await expect(canvas.getByRole("combobox", { name: "Country" })).toHaveValue("FR")
     await userEvent.click(canvas.getByRole("button", { name: "Clear" }))
     await expect(input).toHaveValue("")
   },
@@ -197,10 +213,24 @@ export const RequiredCallingCodeAlone: Story = {
     await expect(input).toBeInvalid()
     await expect(input).toHaveProperty("validationMessage", "Enter a phone number.")
     await expect(canvas.queryByText("Sent")).not.toBeInTheDocument()
+    await userEvent.clear(input)
+    await userEvent.type(input, "+32")
+    await userEvent.click(send)
+    await expect(input).toBeInvalid()
+    await expect(canvas.queryByText("Sent")).not.toBeInTheDocument()
     await userEvent.type(input, "470123456")
     await userEvent.click(send)
     await expect(input).toBeValid()
     await expect(canvas.getByText("Sent")).toBeVisible()
+  },
+}
+export const CallingCodeAloneDeferred: Story = {
+  render: (args) => <DeferredExample {...args} />,
+  play: async ({ canvas, args, userEvent }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    await userEvent.type(input, "04{Backspace}")
+    await expect(args.onChange).toHaveBeenLastCalledWith("")
+    await expect(input).toHaveValue("0")
   },
 }
 export const WithValue: Story = { args: { value: "+32470123456" } }

@@ -185,6 +185,18 @@ export function InputPhone({
     },
     [ref],
   )
+  // A native form reset clears what was typed and the chosen country, then shows `value` again.
+  const [formResets, setFormResets] = useState(0)
+  useEffect(() => {
+    const form = inputRef.current?.form
+    if (!form) return
+    const onReset = () => {
+      setTypedWithoutNumber(undefined)
+      setFormResets((count) => count + 1)
+    }
+    form.addEventListener("reset", onReset)
+    return () => form.removeEventListener("reset", onReset)
+  }, [formResets])
   // The input still holds characters, so the browser's own `required` check would pass.
   const missing = Boolean(required) && typedWithoutNumber !== undefined
   useEffect(() => {
@@ -194,6 +206,7 @@ export function InputPhone({
   return (
     <PhoneInputWithRef
       {...props}
+      key={formResets}
       ref={setInputRef}
       required={required}
       value={packageValue}

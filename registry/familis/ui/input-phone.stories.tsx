@@ -78,7 +78,12 @@ function RequiredFormExample(args: InputPhoneProps) {
           args.onChange(next)
         }}
       />
-      <Button type="submit">Send</Button>
+      <div className="flex gap-2">
+        <Button type="submit">Send</Button>
+        <Button type="reset" variant="outline">
+          Reset
+        </Button>
+      </div>
       {sent && <output>Sent</output>}
     </form>
   )
@@ -231,6 +236,22 @@ export const CallingCodeAloneDeferred: Story = {
     await userEvent.type(input, "04{Backspace}")
     await expect(args.onChange).toHaveBeenLastCalledWith("")
     await expect(input).toHaveValue("0")
+  },
+}
+export const FormReset: Story = {
+  render: (args) => <RequiredFormExample {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox", { name: "Phone number" })
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Country" }), "FR")
+    await userEvent.type(input, "0")
+    await userEvent.click(canvas.getByRole("button", { name: "Reset" }))
+    const reset = canvas.getByRole("textbox", { name: "Phone number" })
+    await expect(reset).toHaveValue("")
+    await expect(reset).toBeInvalid()
+    await expect(reset).toHaveProperty("validity.valueMissing", true)
+    await expect(canvas.getByRole("combobox", { name: "Country" })).toHaveValue("BE")
+    await userEvent.type(reset, "0470123456")
+    await expect(reset).toHaveValue("0470 12 34 56")
   },
 }
 export const WithValue: Story = { args: { value: "+32470123456" } }

@@ -1851,7 +1851,7 @@
       "name": "heading",
       "type": "registry:block",
       "title": "Heading",
-      "description": "A page or section heading with an optional description and action slot.",
+      "description": "A page or section heading with an optional description, an addon after the title and an action slot.",
       "dependencies": ["cn@^0.4.0"],
       "files": [
         {
